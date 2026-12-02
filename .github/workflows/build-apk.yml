@@ -24,9 +24,12 @@ jobs:
       - name: Restore signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'gallery-moto' }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -di > release.jks
+            keytool -list -keystore release.jks -storepass "$KEYSTORE_PASSWORD" > /dev/null \
+              || { echo "::error::The KEYSTORE_BASE64 secret is incomplete. Paste the whole file again."; exit 1; }
           elif [ -f gallery-release.jks ]; then
             cp gallery-release.jks release.jks
           else
