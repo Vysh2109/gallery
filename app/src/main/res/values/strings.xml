@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gallery</string>
+    <string name="widget_description">A random photo from your library</string>
+    <string name="widget_empty">Open Gallery to allow photo access</string>
+    <string name="widget_shuffle">Show another photo</string>
+</resources>
