@@ -14,8 +14,8 @@ android {
         applicationId = "com.vyshnav.gallery"
         minSdk = 30
         targetSdk = 36
-        versionCode = 6
-        versionName = "2.1.2"
+        versionCode = 7
+        versionName = "2.1.3"
     }
 
     // The release key is never stored in the repo. CI writes it from GitHub Secrets to

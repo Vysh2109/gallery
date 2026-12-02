@@ -95,11 +95,15 @@ import com.vyshnav.gallery.ui.theme.LocalImmersiveBars
 import com.vyshnav.gallery.util.MediaActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+private data class PreviewInput(val staged: Bitmap?, val crop: Rect01, val adjust: Adjust, val filter: Filter)
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     CROP("Crop", Icons.Outlined.Crop),
@@ -162,17 +166,26 @@ fun EditorScreen(item: MediaItem, onClose: () -> Unit) {
     // Rotated / straightened image (before crop) and the final preview.
     var staged by remember { mutableStateOf<Bitmap?>(null) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
-    val geoNoCrop = geometry.copy(crop = Rect01())
-    LaunchedEffect(base, geoNoCrop) {
-        val b = base ?: return@LaunchedEffect
-        staged = withContext(Dispatchers.Default) { EditPipeline.geometry(b, geoNoCrop) }
+    // Live preview. It works on a screen-sized copy, and each render always finishes;
+    // while one is running, newer slider positions are merged so the next render jumps
+    // straight to the latest value. (Cancelling on every change meant nothing ever
+    // finished while a finger was still moving.)
+    val small = remember(base) { base?.let { EditPipeline.scaled(it, 1080) } }
+    LaunchedEffect(small) {
+        val src = small ?: return@LaunchedEffect
+        snapshotFlow { geometry.copy(crop = Rect01()) }
+            .conflate()
+            .collect { g -> staged = withContext(Dispatchers.Default) { EditPipeline.geometry(src, g) } }
     }
-    LaunchedEffect(staged, geometry.crop, adjust, filter) {
-        val s = staged ?: return@LaunchedEffect
-        delay(12)
-        preview = withContext(Dispatchers.Default) {
-            EditPipeline.color(EditPipeline.crop(s, geometry.crop), adjust, filter)
-        }
+    LaunchedEffect(Unit) {
+        snapshotFlow { PreviewInput(staged, geometry.crop, adjust, filter) }
+            .conflate()
+            .collect { input ->
+                val s = input.staged ?: return@collect
+                preview = withContext(Dispatchers.Default) {
+                    EditPipeline.color(EditPipeline.crop(s, input.crop), input.adjust, input.filter)
+                }
+            }
     }
 
     // Small previews for the filter strip.
