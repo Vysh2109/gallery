@@ -93,18 +93,18 @@ class MainActivity : FragmentActivity() {
             waiting && SystemClock.uptimeMillis() - start < 1200
         }
         splash.setOnExitAnimationListener { provider ->
-            provider.view.animate()
-                .alpha(0f)
-                .setDuration(220L)
-                .setInterpolator(DecelerateInterpolator())
-                .withEndAction { provider.remove() }
-                .start()
-            provider.iconView.animate()
-                .scaleX(1.15f)
-                .scaleY(1.15f)
-                .setDuration(220L)
-                .setInterpolator(DecelerateInterpolator())
-                .start()
+            // Newer Android versions may not hand over the icon view, so only fade the
+            // whole splash, and never let the animation itself crash the app.
+            try {
+                provider.view.animate()
+                    .alpha(0f)
+                    .setDuration(220L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .withEndAction { runCatching { provider.remove() } }
+                    .start()
+            } catch (e: Exception) {
+                runCatching { provider.remove() }
+            }
         }
         enableEdgeToEdge()
         setContent {
