@@ -26,6 +26,10 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -209,6 +213,19 @@ fun ViewerScreen(
 
     val actions = rememberMediaActionController(vm, state, null, onSlideshow)
     val chromeShown = chrome && dismissProgress < 0.05f
+    val feel = rememberHaptics()
+
+    // The heart pops when a photo becomes a favorite.
+    val heart = remember { androidx.compose.animation.core.Animatable(1f) }
+    var lastFav by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }
+    LaunchedEffect(current.id, current.isFavorite) {
+        val prev = lastFav
+        lastFav = current.id to current.isFavorite
+        if (prev != null && prev.first == current.id && !prev.second && current.isFavorite) {
+            heart.snapTo(0.6f)
+            heart.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium))
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 1f - dismissProgress * 0.85f))) {
         HorizontalPager(
@@ -243,8 +260,8 @@ fun ViewerScreen(
         // Top bar
         AnimatedVisibility(
             visible = chromeShown,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { -it / 2 } + fadeIn(tween(180)),
+            exit = slideOutVertically(tween(180)) { -it / 2 } + fadeOut(tween(150)),
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
             Box(
@@ -273,7 +290,7 @@ fun ViewerScreen(
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    IconButton(onClick = { slideshow = true }) {
+                    IconButton(onClick = { feel.click(); slideshow = true }) {
                         Icon(Icons.Outlined.Slideshow, contentDescription = "Slideshow", tint = Color.White)
                     }
                     if (!isTrash) {
@@ -309,8 +326,8 @@ fun ViewerScreen(
         // Bottom actions
         AnimatedVisibility(
             visible = chromeShown,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it / 2 } + fadeIn(tween(180)),
+            exit = slideOutVertically(tween(180)) { it / 2 } + fadeOut(tween(150)),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             Box(
@@ -339,6 +356,7 @@ fun ViewerScreen(
                             "Favorite",
                             { actions.favorite(listOf(current), !current.isFavorite) },
                             Color.White,
+                            iconScale = heart.value,
                         )
                         ActionButton(Icons.Outlined.Info, "Details", { showInfo = true }, Color.White)
                         ActionButton(Icons.Outlined.DeleteOutline, "Delete", { actions.trash(listOf(current)) }, Color.White)
@@ -510,6 +528,8 @@ private fun ZoomableBox(
     val zoomCallback by rememberUpdatedState(onZoomChanged)
     val progressCallback by rememberUpdatedState(onDismissProgress)
     val dismissCallback by rememberUpdatedState(onDismiss)
+    val feel = rememberHaptics()
+    var pastThreshold by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         snapshotFlow { scale > 1.01f }.distinctUntilChanged().collect { zoomCallback(it) }
@@ -548,6 +568,7 @@ private fun ZoomableBox(
                 detectTapGestures(
                     onTap = { tap() },
                     onDoubleTap = { point ->
+                        feel.tick()
                         if (scale > 1.05f) {
                             animateTo(1f, Offset.Zero)
                         } else {
@@ -594,6 +615,11 @@ private fun ZoomableBox(
                             }
                             if (dismissing) {
                                 dismissY += pan.y
+                                val past = abs(dismissY) > 110.dp.toPx()
+                                if (past != pastThreshold) {
+                                    pastThreshold = past
+                                    feel.click()
+                                }
                                 progressCallback((abs(dismissY) / (boxSize.height * 0.5f)).coerceIn(0f, 1f))
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
                             }
@@ -601,6 +627,7 @@ private fun ZoomableBox(
                     } while (event.changes.any { it.pressed })
 
                     if (dismissing) {
+                        pastThreshold = false
                         if (abs(dismissY) > 110.dp.toPx()) {
                             dismissCallback?.invoke()
                         } else {

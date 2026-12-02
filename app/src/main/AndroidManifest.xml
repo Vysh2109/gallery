@@ -30,6 +30,7 @@
         tools:targetApi="36">
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Theme.Gallery.Starting"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">

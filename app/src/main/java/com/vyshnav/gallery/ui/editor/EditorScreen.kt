@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.PhotoFilter
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Rotate90DegreesCcw
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -127,6 +128,7 @@ fun EditorScreen(item: MediaItem, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val immersive = LocalImmersiveBars.current
+    val feel = com.vyshnav.gallery.ui.rememberHaptics()
     DisposableEffect(Unit) {
         immersive.value = true
         onDispose { immersive.value = false }
@@ -296,8 +298,20 @@ fun EditorScreen(item: MediaItem, onClose: () -> Unit) {
         }
 
         // Tool panel
-        Column(Modifier.fillMaxWidth().height(150.dp)) {
-            when (tab) {
+        androidx.compose.animation.AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(240)) { if (forward) it / 4 else -it / 4 } +
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240))) togetherWith
+                    (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(200)) { if (forward) -it / 4 else it / 4 } +
+                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)))
+            },
+            label = "toolPanel",
+            modifier = Modifier.fillMaxWidth().height(150.dp),
+        ) { shownTab ->
+            Column(Modifier.fillMaxWidth()) {
+            when (shownTab) {
                 Tab.CROP -> CropPanel(
                     geometry = geometry,
                     aspect = aspect,
@@ -317,7 +331,7 @@ fun EditorScreen(item: MediaItem, onClose: () -> Unit) {
                     onStraighten = { geometry = geometry.copy(straighten = it) },
                 )
                 Tab.ADJUST -> AdjustPanel(adjust, adjustKind, { adjustKind = it }, { adjust = it })
-                Tab.FILTERS -> FilterPanel(filter, filterThumbs) { filter = it }
+                Tab.FILTERS -> FilterPanel(filter, filterThumbs) { feel.tick(); filter = it }
                 Tab.MARKUP -> MarkupPanel(
                     tool = tool,
                     onTool = {
@@ -332,6 +346,7 @@ fun EditorScreen(item: MediaItem, onClose: () -> Unit) {
                     onUndo = { if (marks.isNotEmpty()) marks.removeAt(marks.lastIndex) },
                 )
             }
+            }
         }
 
         // Tabs
@@ -345,7 +360,7 @@ fun EditorScreen(item: MediaItem, onClose: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable { tab = t }
+                        .clickable { if (tab != t) feel.tick(); tab = t }
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
                     Box(

@@ -1,6 +1,10 @@
 package com.vyshnav.gallery
 
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.animation.DecelerateInterpolator
+import androidx.activity.viewModels
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,7 +27,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -62,8 +69,34 @@ import com.vyshnav.gallery.util.MediaActions
 import com.vyshnav.gallery.util.requiredPermissions
 
 class MainActivity : FragmentActivity() {
+    private val vm: GalleryViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Keep the blooming logo up until the first photos are ready (at most ~1.2 s),
+        // so the app opens straight onto a filled grid instead of a blank one.
+        val start = SystemClock.uptimeMillis()
+        splash.setKeepOnScreenCondition {
+            val s = vm.state.value
+            val waiting = s.permission == PermissionState.UNKNOWN ||
+                ((s.permission == PermissionState.FULL || s.permission == PermissionState.PARTIAL) && s.loading)
+            waiting && SystemClock.uptimeMillis() - start < 1200
+        }
+        splash.setOnExitAnimationListener { provider ->
+            provider.view.animate()
+                .alpha(0f)
+                .setDuration(220L)
+                .setInterpolator(DecelerateInterpolator())
+                .withEndAction { provider.remove() }
+                .start()
+            provider.iconView.animate()
+                .scaleX(1.15f)
+                .scaleY(1.15f)
+                .setDuration(220L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
         enableEdgeToEdge()
         setContent {
             val vm: GalleryViewModel = viewModel()
@@ -107,12 +140,41 @@ private fun GalleryRoot(vm: GalleryViewModel, state: GalleryState) {
     }
 }
 
+private enum class Motion { AXIS, FADE }
+
+private const val AXIS_MS = 300
+
+/**
+ * Material "shared axis" for drilling into screens (slide + fade), a calm fade for
+ * full-screen photo screens, where the shared photo transition does the work.
+ */
 private fun NavGraphBuilder.screen(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),
+    motion: Motion = Motion.AXIS,
     content: @Composable (NavBackStackEntry) -> Unit,
 ) {
-    composable(route, arguments = arguments) { entry ->
+    val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    composable(
+        route,
+        arguments = arguments,
+        enterTransition = {
+            if (motion == Motion.FADE) fadeIn(tween(260))
+            else slideInHorizontally(tween(AXIS_MS, easing = ease)) { it / 5 } + fadeIn(tween(AXIS_MS, delayMillis = 60))
+        },
+        exitTransition = {
+            if (motion == Motion.FADE) fadeOut(tween(200))
+            else slideOutHorizontally(tween(AXIS_MS, easing = ease)) { -it / 10 } + fadeOut(tween(160))
+        },
+        popEnterTransition = {
+            if (motion == Motion.FADE) fadeIn(tween(260))
+            else slideInHorizontally(tween(AXIS_MS, easing = ease)) { -it / 10 } + fadeIn(tween(AXIS_MS, delayMillis = 40))
+        },
+        popExitTransition = {
+            if (motion == Motion.FADE) fadeOut(tween(200))
+            else slideOutHorizontally(tween(AXIS_MS, easing = ease)) { it / 5 } + fadeOut(tween(180))
+        },
+    ) { entry ->
         CompositionLocalProvider(LocalNavAnimatedScope provides this) { content(entry) }
     }
 }
@@ -126,10 +188,6 @@ private fun GalleryNav(vm: GalleryViewModel, state: GalleryState, requestAccess:
             NavHost(
                 navController = nav,
                 startDestination = "main",
-                enterTransition = { fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.97f) },
-                exitTransition = { fadeOut(tween(160)) },
-                popEnterTransition = { fadeIn(tween(220)) },
-                popExitTransition = { fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.97f) },
             ) {
                 screen("main") {
                     MainScreen(vm, state, nav, requestAccess)
@@ -148,6 +206,7 @@ private fun GalleryNav(vm: GalleryViewModel, state: GalleryState, requestAccess:
                         navArgument("id") { type = NavType.LongType },
                         navArgument("slide") { type = NavType.BoolType; defaultValue = false },
                     ),
+                    motion = Motion.FADE,
                 ) { entry ->
                     val source = Source.decode(entry.arguments?.getString("source").orEmpty())
                     val id = entry.arguments?.getLong("id") ?: -1L
@@ -159,12 +218,12 @@ private fun GalleryNav(vm: GalleryViewModel, state: GalleryState, requestAccess:
                         onSlideshow = { nav.openSlideshow(vm, it) },
                     )
                 }
-                screen("edit/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                screen("edit/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType }), motion = Motion.FADE) { entry ->
                     val item = state.itemById(entry.arguments?.getLong("id") ?: -1L)
                     if (item != null) EditorScreen(item, onClose = { nav.safePop() })
                     else LaunchedEffect(Unit) { nav.safePop() }
                 }
-                screen("trim/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                screen("trim/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType }), motion = Motion.FADE) { entry ->
                     val item = state.itemById(entry.arguments?.getLong("id") ?: -1L)
                     if (item != null) VideoEditorScreen(item, onClose = { nav.safePop() })
                     else LaunchedEffect(Unit) { nav.safePop() }

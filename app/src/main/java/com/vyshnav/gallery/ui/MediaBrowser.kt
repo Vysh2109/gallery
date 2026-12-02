@@ -9,7 +9,17 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -186,7 +196,12 @@ fun MediaBrowser(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            if (selecting) {
+            AnimatedContent(
+                targetState = selecting,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                label = "topBar",
+            ) { selectingNow ->
+            if (selectingNow) {
                 val allSelected = selection.size == items.size
                 TopAppBar(
                     navigationIcon = {
@@ -194,7 +209,17 @@ fun MediaBrowser(
                             Icon(Icons.Filled.Close, contentDescription = "Clear selection")
                         }
                     },
-                    title = { Text("${selection.size} selected") },
+                    title = {
+                        AnimatedContent(
+                            targetState = selection.size,
+                            transitionSpec = {
+                                val up = targetState > initialState
+                                (slideInVertically { if (up) it else -it } + fadeIn()) togetherWith
+                                    (slideOutVertically { if (up) -it else it } + fadeOut())
+                            },
+                            label = "count",
+                        ) { n -> Text("$n selected") }
+                    },
                     actions = {
                         IconButton(onClick = {
                             selection = if (allSelected) emptySet() else items.mapTo(HashSet()) { it.id }
@@ -214,9 +239,18 @@ fun MediaBrowser(
                     scrollBehavior = scrollBehavior,
                 )
             }
+            }
         },
         bottomBar = {
-            if (selecting) {
+            AnimatedContent(
+                targetState = selecting,
+                transitionSpec = {
+                    (slideInVertically(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(tween(160)))
+                        .togetherWith(slideOutVertically(tween(160)) { it } + fadeOut(tween(120)))
+                },
+                label = "bottomBar",
+            ) { selectingNow ->
+            if (selectingNow) {
                 Box {
                     SelectionBar(barActions)
                     Box(Modifier.align(Alignment.TopEnd)) {
@@ -241,6 +275,7 @@ fun MediaBrowser(
                 }
             } else {
                 bottomBar()
+            }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -293,15 +328,24 @@ fun ActionButton(
     label: String,
     onClick: () -> Unit,
     tint: Color = LocalContentColor.current,
+    iconScale: Float = 1f,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clip16()
-            .clickable(onClick = onClick)
+            .bouncyClickable(pressedScale = 0.9f, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(24.dp).graphicsLayer {
+                scaleX = iconScale
+                scaleY = iconScale
+            },
+        )
         Spacer(Modifier.height(4.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = tint)
     }
@@ -313,10 +357,18 @@ private fun Modifier.clip16(): Modifier = this.clip(Rounded16)
 
 @Composable
 fun EmptyState(icon: ImageVector, title: String, subtitle: String) {
+    val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow)) }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp)
+            .graphicsLayer {
+                alpha = appear.value
+                translationY = (1f - appear.value) * 40f
+            },
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(64.dp))
         Spacer(Modifier.height(16.dp))

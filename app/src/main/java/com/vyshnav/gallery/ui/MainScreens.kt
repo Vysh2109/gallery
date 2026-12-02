@@ -29,12 +29,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -151,9 +153,15 @@ fun MainScreen(
         }
     }
 
-    when (tab) {
-        0 -> PhotosTab(vm, state, nav, photosGrid, bottomBar, onRequestAccess)
-        else -> CollectionsScreen(vm, state, nav, bottomBar)
+    androidx.compose.animation.Crossfade(
+        targetState = tab,
+        animationSpec = androidx.compose.animation.core.tween(220),
+        label = "tabs",
+    ) { t ->
+        when (t) {
+            0 -> PhotosTab(vm, state, nav, photosGrid, bottomBar, onRequestAccess)
+            else -> CollectionsScreen(vm, state, nav, bottomBar)
+        }
     }
 }
 
@@ -183,7 +191,20 @@ private fun PhotosTab(
         vm = vm,
         state = state,
         source = Source.All,
-        title = { Text(title) },
+        title = {
+            var bloom by remember { mutableIntStateOf(0) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GalleryLogo(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .bouncyClickable(pressedScale = 0.85f) { bloom++ },
+                    replayKey = bloom,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(title)
+            }
+        },
         actions = {
             IconButton(onClick = { nav.navigate("search") }) {
                 Icon(Icons.Outlined.Search, contentDescription = "Search")
@@ -262,7 +283,7 @@ private fun OnThisDayRow(memories: List<Pair<Int, List<com.vyshnav.gallery.data.
                     Modifier
                         .size(width = 128.dp, height = 172.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .clickable { onOpen(year) }
+                        .bouncyClickable(pressedScale = 0.95f) { onOpen(year) }
                 ) {
                     AsyncImage(
                         model = Thumb(cover.uri, cover.isVideo, cover.dateModified),
@@ -409,11 +430,13 @@ private fun QuickTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier,
+        interactionSource = interaction,
+        modifier = modifier.pressScale(interaction, 0.94f),
     ) {
         Column(Modifier.padding(14.dp)) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -430,7 +453,7 @@ private fun AlbumCard(album: Album, onPin: () -> Unit, onExclude: () -> Unit, on
     val shape = RoundedCornerShape(16.dp)
     var menu by remember { mutableStateOf(false) }
     Box {
-        Column(Modifier.clip(shape).combinedClickable(onClick = onClick, onLongClick = { menu = true })) {
+        Column(Modifier.clip(shape).bouncyClickable(pressedScale = 0.95f, onLongClick = { menu = true }, onClick = onClick)) {
             Box {
                 AsyncImage(
                     model = Thumb(album.cover.uri, album.cover.isVideo, album.cover.dateModified),

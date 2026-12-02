@@ -5,6 +5,10 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -137,7 +141,9 @@ fun MediaGrid(
     val curOnColumns by rememberUpdatedState(onColumnsChange)
 
     var dragSelecting by remember { mutableStateOf(false) }
+    var pressedId by remember { mutableStateOf<Long?>(null) }
     val holder = remember { DragHolder() }
+    val feel = rememberHaptics()
 
     fun hit(pos: Offset): GridEntry? {
         val info = gridState.layoutInfo
@@ -174,9 +180,11 @@ fun MediaGrid(
                         accumulated *= event.calculateZoom()
                         if (accumulated > 1.25f && curColumns > MIN_COLUMNS) {
                             curOnColumns(curColumns - 1)
+                            feel.click()
                             accumulated = 1f
                         } else if (accumulated < 0.8f && curColumns < MAX_COLUMNS) {
                             curOnColumns(curColumns + 1)
+                            feel.click()
                             accumulated = 1f
                         }
                         event.changes.forEach { if (it.positionChanged()) it.consume() }
@@ -189,7 +197,9 @@ fun MediaGrid(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val wasScrolling = gridState.isScrollInProgress
+                if (!wasScrolling) pressedId = (hit(down.position) as? GridEntry.Media)?.item?.id
                 val longPress = awaitLongPressOrCancellation(down.id)
+                pressedId = null
                 if (longPress == null) {
                     val up = currentEvent.changes.firstOrNull { it.id == down.id }
                     val isTap = up != null && !up.pressed && !up.isConsumed && !wasScrolling &&
@@ -207,7 +217,7 @@ fun MediaGrid(
 
                 val start = hit(longPress.position) as? GridEntry.Media ?: return@awaitEachGesture
                 val startIdx = curIdIndex[start.item.id] ?: return@awaitEachGesture
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                feel.longPress()
                 longPress.consume()
 
                 val initial = curSelection
@@ -215,6 +225,7 @@ fun MediaGrid(
                 var lastIdx = -1
                 fun applyRange(idx: Int) {
                     if (idx == lastIdx) return
+                    if (lastIdx != -1) feel.tick()
                     lastIdx = idx
                     val ids = curMediaIds
                     val lo = min(startIdx, idx).coerceIn(0, ids.lastIndex)
@@ -299,6 +310,7 @@ fun MediaGrid(
                         item = entry.item,
                         selected = entry.item.id in selection,
                         selectionMode = selecting,
+                        pressed = pressedId == entry.item.id,
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -326,9 +338,27 @@ fun MediaThumbnail(
     selected: Boolean,
     selectionMode: Boolean,
     modifier: Modifier = Modifier,
+    pressed: Boolean = false,
 ) {
-    val scale by animateFloatAsState(if (selected) 0.84f else 1f, label = "thumbScale")
-    val corner by animateDpAsState(if (selected) 14.dp else 0.dp, label = "thumbCorner")
+    val scale by animateFloatAsState(
+        targetValue = when {
+            selected -> 0.84f
+            pressed -> 0.93f
+            else -> 1f
+        },
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "thumbScale",
+    )
+    val corner by animateDpAsState(
+        targetValue = if (selected) 14.dp else if (pressed) 8.dp else 0.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "thumbCorner",
+    )
+    val checkScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
+        label = "checkScale",
+    )
     val colors = MaterialTheme.colorScheme
     val background = if (selected) colors.secondaryContainer else colors.surfaceContainerHigh
 
@@ -390,21 +420,33 @@ fun MediaThumbnail(
             )
         }
 
-        if (selectionMode) {
-            Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp)) {
-                if (selected) {
+        AnimatedVisibility(
+            visible = selectionMode,
+            enter = fadeIn(tween(150)) + scaleIn(spring(dampingRatio = 0.6f), initialScale = 0.6f),
+            exit = fadeOut(tween(120)),
+            modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+        ) {
+            Box(Modifier.size(22.dp)) {
+                Icon(
+                    Icons.Outlined.RadioButtonUnchecked,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .graphicsLayer {
+                            scaleX = checkScale
+                            scaleY = checkScale
+                            alpha = checkScale.coerceIn(0f, 1f)
+                        }
+                ) {
                     Box(Modifier.size(22.dp).padding(2.dp).background(colors.surface, CircleShape))
                     Icon(
                         Icons.Filled.CheckCircle,
-                        contentDescription = "Selected",
+                        contentDescription = if (selected) "Selected" else null,
                         tint = colors.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                } else {
-                    Icon(
-                        Icons.Outlined.RadioButtonUnchecked,
-                        contentDescription = null,
-                        tint = Color.White,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -457,6 +499,8 @@ fun FastScroller(
     var dragFraction by remember { mutableFloatStateOf(0f) }
     val scrolling = gridState.isScrollInProgress
     val curLabel by rememberUpdatedState(labelFor)
+    val feel = rememberHaptics()
+    var lastLabel by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(scrolling, dragging) {
         if (scrolling || dragging) {
@@ -494,6 +538,10 @@ fun FastScroller(
                 if (dragging) {
                     val total = gridState.layoutInfo.totalItemsCount
                     val label = curLabel(((total - 1) * dragFraction).roundToInt())
+                    LaunchedEffect(label) {
+                        if (label != null && lastLabel != null && label != lastLabel) feel.tick()
+                        lastLabel = label
+                    }
                     if (label != null) {
                         Surface(
                             shape = RoundedCornerShape(24.dp),
@@ -516,12 +564,19 @@ fun FastScroller(
                     contentColor = if (dragging) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
                     shadowElevation = 2.dp,
                     modifier = Modifier
+                        .graphicsLayer {
+                            val g = if (dragging) 1.12f else 1f
+                            scaleX = g
+                            scaleY = g
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
+                        }
                         .size(width = 36.dp, height = 48.dp)
                         .pointerInput(Unit) {
                             detectVerticalDragGestures(
                                 onDragStart = {
                                     dragFraction = fraction
                                     dragging = true
+                                    feel.click()
                                 },
                                 onDragEnd = { dragging = false },
                                 onDragCancel = { dragging = false },

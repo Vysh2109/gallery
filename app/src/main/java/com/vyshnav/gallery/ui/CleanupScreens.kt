@@ -188,7 +188,7 @@ private fun CleanupRow(icon: ImageVector, title: String, subtitle: String, onCli
                 Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         },
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.bouncyClickable(pressedScale = 0.97f, onClick = onClick),
     )
 }
 
@@ -308,6 +308,8 @@ fun SwipeCleanupScreen(vm: GalleryViewModel, state: GalleryState, nav: NavContro
     val offsetX = remember { Animatable(0f) }
     var cardWidth by remember { mutableStateOf(1f) }
     val actions = rememberMediaActionController(vm, state)
+    val feel = rememberHaptics()
+    var overThreshold by remember { mutableStateOf(0) }
     val current = queue.getOrNull(index)
     val next = queue.getOrNull(index + 1)
 
@@ -321,7 +323,9 @@ fun SwipeCleanupScreen(vm: GalleryViewModel, state: GalleryState, nav: NavContro
 
     fun fling(keep: Boolean) {
         scope.launch {
+            if (keep) feel.tick() else feel.confirm()
             offsetX.animateTo(if (keep) cardWidth * 1.5f else -cardWidth * 1.5f, tween(220))
+            overThreshold = 0
             decide(keep)
             offsetX.snapTo(0f)
         }
@@ -414,7 +418,15 @@ fun SwipeCleanupScreen(vm: GalleryViewModel, state: GalleryState, nav: NavContro
                                 },
                                 onDrag = { change, d ->
                                     change.consume()
-                                    scope.launch { offsetX.snapTo(offsetX.value + d.x) }
+                                    scope.launch {
+                                        offsetX.snapTo(offsetX.value + d.x)
+                                        val p = offsetX.value / cardWidth
+                                        val zone = if (p > 0.3f) 1 else if (p < -0.3f) -1 else 0
+                                        if (zone != overThreshold) {
+                                            overThreshold = zone
+                                            if (zone != 0) feel.click()
+                                        }
+                                    }
                                 },
                             )
                         },

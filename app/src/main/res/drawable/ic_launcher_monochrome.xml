@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:rotation="0" android:pivotX="54" android:pivotY="54">
+    <group android:pivotX="54" android:pivotY="54">
+      <path android:fillColor="#FFFFFFFF" android:pathData="M53.90,50.77 L47.87,32.64 Q46.41,28.27 50.82,26.94 L58.03,24.76 Q62.43,23.42 63.98,27.75 L67.72,38.18 Q68.87,41.38 66.13,43.40 L55.47,51.27 Q54.35,52.10 53.90,50.77 Z" />
+    </group>
+  </group>
+  <group android:rotation="72" android:pivotX="54" android:pivotY="54">
+    <group android:pivotX="54" android:pivotY="54">
+      <path android:fillColor="#FFFFFFFF" android:pathData="M53.90,50.77 L47.87,32.64 Q46.41,28.27 50.82,26.94 L58.03,24.76 Q62.43,23.42 63.98,27.75 L67.72,38.18 Q68.87,41.38 66.13,43.40 L55.47,51.27 Q54.35,52.10 53.90,50.77 Z" />
+    </group>
+  </group>
+  <group android:rotation="144" android:pivotX="54" android:pivotY="54">
+    <group android:pivotX="54" android:pivotY="54">
+      <path android:fillColor="#FFFFFFFF" android:pathData="M53.90,50.77 L47.87,32.64 Q46.41,28.27 50.82,26.94 L58.03,24.76 Q62.43,23.42 63.98,27.75 L67.72,38.18 Q68.87,41.38 66.13,43.40 L55.47,51.27 Q54.35,52.10 53.90,50.77 Z" />
+    </group>
+  </group>
+  <group android:rotation="216" android:pivotX="54" android:pivotY="54">
+    <group android:pivotX="54" android:pivotY="54">
+      <path android:fillColor="#FFFFFFFF" android:pathData="M53.90,50.77 L47.87,32.64 Q46.41,28.27 50.82,26.94 L58.03,24.76 Q62.43,23.42 63.98,27.75 L67.72,38.18 Q68.87,41.38 66.13,43.40 L55.47,51.27 Q54.35,52.10 53.90,50.77 Z" />
+    </group>
+  </group>
+  <group android:rotation="288" android:pivotX="54" android:pivotY="54">
+    <group android:pivotX="54" android:pivotY="54">
+      <path android:fillColor="#FFFFFFFF" android:pathData="M53.90,50.77 L47.87,32.64 Q46.41,28.27 50.82,26.94 L58.03,24.76 Q62.43,23.42 63.98,27.75 L67.72,38.18 Q68.87,41.38 66.13,43.40 L55.47,51.27 Q54.35,52.10 53.90,50.77 Z" />
+    </group>
+  </group>
+</vector>

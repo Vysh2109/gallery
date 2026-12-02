@@ -1,3 +1,5 @@
+<img src="icon.png" width="96" alt="Gallery icon">
+
 # Gallery
 
 A fast, Material You photo and video gallery for Android 11 and newer. Built for the
@@ -58,5 +60,4 @@ Open the project in Android Studio, or run `./gradlew assembleRelease`. Without 
 release signing key the APK is signed with your debug key.
 
 Each push to `main` builds a signed APK on GitHub Actions and publishes it as a release.
-The signing key lives in the repository's Actions secrets (`KEYSTORE_BASE64`,
-`KEYSTORE_PASSWORD`), never in the code.
+Only install Gallery from this repository's Releases page.

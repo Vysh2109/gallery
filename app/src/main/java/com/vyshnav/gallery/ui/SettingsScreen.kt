@@ -162,13 +162,12 @@ fun PermissionScreen(onGrant: () -> Unit, onOpenSettings: () -> Unit) {
                 .safeDrawingPadding()
                 .padding(32.dp),
         ) {
-            Icon(
-                Icons.Outlined.PhotoLibrary,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(80.dp),
+            var bloom by remember { mutableStateOf(0) }
+            GalleryLogo(
+                modifier = Modifier.size(132.dp).bouncyClickable(pressedScale = 0.9f) { bloom++ },
+                replayKey = bloom,
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(32.dp))
             Text("Your photos, all in one place", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
             Text(

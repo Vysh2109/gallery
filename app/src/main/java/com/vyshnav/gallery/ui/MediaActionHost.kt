@@ -149,10 +149,12 @@ fun rememberMediaActionController(
 ): MediaActionController {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val feel = rememberHaptics()
     var pending by remember { mutableStateOf<PendingRequest?>(null) }
     val launcher = rememberIntentSenderLauncher { ok ->
         val p = pending
         pending = null
+        if (ok) feel.confirm()
         p?.onResult?.invoke(ok)
     }
     val undoLauncher = rememberIntentSenderLauncher { ok -> if (ok) vm.refresh() }
