@@ -11,6 +11,11 @@ import com.vyshnav.gallery.data.ThumbFetcher
 import com.vyshnav.gallery.data.ThumbKeyer
 
 class GalleryApp : Application(), SingletonImageLoader.Factory {
+    override fun onCreate() {
+        super.onCreate()
+        CrashReporter.install(this)
+    }
+
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components {

@@ -1,5 +1,6 @@
 package com.vyshnav.gallery
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.animation.DecelerateInterpolator
@@ -72,6 +73,14 @@ class MainActivity : FragmentActivity() {
     private val vm: GalleryViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (CrashReporter.pending(this) != null) {
+            // Show what went wrong last time instead of risking the same crash again.
+            setTheme(android.R.style.Theme_Material_NoActionBar)
+            super.onCreate(savedInstanceState)
+            startActivity(Intent(this, CrashReportActivity::class.java))
+            finish()
+            return
+        }
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         // Keep the blooming logo up until the first photos are ready (at most ~1.2 s),
